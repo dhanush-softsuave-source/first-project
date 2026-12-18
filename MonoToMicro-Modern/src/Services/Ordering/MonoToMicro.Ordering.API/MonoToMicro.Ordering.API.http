@@ -1,0 +1,6 @@
+@MonoToMicro.Ordering.API_HostAddress = http://localhost:5246
+
+GET {{MonoToMicro.Ordering.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,34 @@
+services:
+  # Azurite Emulator for Azure Blob Storage (Product Images)
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    container_name: partsunlimited-azurite
+    restart: always
+    ports:
+      - "10000:10000"   # Blob Storage
+    command: "azurite-blob --blobHost 0.0.0.0"
+
+  # Internal SQL Server used by Azure Service Bus Emulator
+  servicebus-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: servicebus-db
+    restart: always
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "YourStrong@Password123"
+
+  # Azure Service Bus Emulator
+  servicebus-emulator:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
+    container_name: servicebus-emulator
+    restart: always
+    depends_on:
+      - servicebus-db
+    ports:
+      - "5672:5672" # AMQP Port
+    environment:
+      SQL_SERVER: "servicebus-db"
+      MSSQL_SA_PASSWORD: "YourStrong@Password123"
+      ACCEPT_EULA: "Y"
+    volumes:
+      - ./servicebus-config.json:/ServiceBus-Emulator/ConfigFiles/Config.json

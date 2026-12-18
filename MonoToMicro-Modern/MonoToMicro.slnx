@@ -1,0 +1,30 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/MonoToMicro.Contracts/MonoToMicro.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/Catalog/">
+    <Project Path="src/Services/Catalog/MonoToMicro.Catalog.API/MonoToMicro.Catalog.API.csproj" />
+    <Project Path="src/Services/Catalog/MonoToMicro.Catalog.Application/MonoToMicro.Catalog.Application.csproj" />
+    <Project Path="src/Services/Catalog/MonoToMicro.Catalog.Domain/MonoToMicro.Catalog.Domain.csproj" />
+    <Project Path="src/Services/Catalog/MonoToMicro.Catalog.Infrastructure/MonoToMicro.Catalog.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Ordering/">
+    <Project Path="src/Services/Ordering/MonoToMicro.Ordering.API/MonoToMicro.Ordering.API.csproj" />
+    <Project Path="src/Services/Ordering/MonoToMicro.Ordering.Application/MonoToMicro.Ordering.Application.csproj" />
+    <Project Path="src/Services/Ordering/MonoToMicro.Ordering.Domain/MonoToMicro.Ordering.Domain.csproj" />
+    <Project Path="src/Services/Ordering/MonoToMicro.Ordering.Infrastructure/MonoToMicro.Ordering.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/Catalog/">
+    <Project Path="tests/Catalog/Catalog.UnitTests/Catalog.UnitTests.csproj" />
+    <Project Path="tests/Catalog/Catalog.IntegrationTests/Catalog.IntegrationTests.csproj" />
+    <Project Path="tests/Catalog/Catalog.ArchitectureTests/Catalog.ArchitectureTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Ordering/">
+    <Project Path="tests/Ordering/Ordering.UnitTests/Ordering.UnitTests.csproj" />
+    <Project Path="tests/Ordering/Ordering.IntegrationTests/Ordering.IntegrationTests.csproj" />
+    <Project Path="tests/Ordering/Ordering.ArchitectureTests/Ordering.ArchitectureTests.csproj" />
+  </Folder>
+</Solution>
