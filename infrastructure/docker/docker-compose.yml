@@ -5,7 +5,7 @@ services:
     container_name: partsunlimited-azurite
     restart: always
     ports:
-      - "10000:10000"   # Blob Storage
+      - "10000:10000" # Blob Storage
     command: "azurite-blob --blobHost 0.0.0.0"
 
   # Internal SQL Server used by Azure Service Bus Emulator
@@ -13,6 +13,7 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: servicebus-db
     restart: always
+
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: "YourStrong@Password123"
@@ -32,3 +33,15 @@ services:
       ACCEPT_EULA: "Y"
     volumes:
       - ./servicebus-config.json:/ServiceBus-Emulator/ConfigFiles/Config.json
+
+  # Azure Cosmos DB Linux vNext Emulator (local NoSQL DB + Data Explorer)
+  cosmosdb-emulator:
+    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-preview
+    container_name: partsunlimited-cosmosdb
+    restart: unless-stopped
+    ports:
+      - "8081:8081" # Cosmos DB Gateway endpoint (SDK traffic)
+      - "1234:1234" # Data Explorer Web UI
+      - "8080:8080" # Health probe (/ready)
+    environment:
+      - PROTOCOL=https

@@ -66,24 +66,20 @@ public static class CatalogEndpoints
         .WithName("GetProductImage");
 
         // 5. Upload product image to Azure Blob Storage
-        group.MapPost("/{id:int}/image", async (int id, IFormFile file, GetProductByIdHandler handler, ICatalogDbContext db, IBlobStorageService blobService) =>
+        group.MapPost("/{id:int}/image", async (int id, IFormFile file, ICatalogDbContext db, IBlobStorageService blobService) =>
         {
-            try
-            {
-                var product = await handler.HandleAsync(id);
-                var blobName = $"prod_{id}_{Path.GetFileName(file.FileName)}";
-                using var stream = file.OpenReadStream();
-                await blobService.UploadImageAsync(blobName, stream, file.ContentType);
-
-                product.ImageBlobName = blobName;
-                await db.SaveChangesAsync();
-
-                return Results.Ok(new { ProductId = id, ImageBlobName = blobName });
-            }
-            catch (ProductNotFoundException)
-            {
+            var product = await db.Products.FindAsync(id);
+            if (product is null)
                 return Results.NotFound();
-            }
+
+            var blobName = $"prod_{id}_{Path.GetFileName(file.FileName)}";
+            using var stream = file.OpenReadStream();
+            await blobService.UploadImageAsync(blobName, stream, file.ContentType);
+
+            product.ImageBlobName = blobName;
+            await db.SaveChangesAsync();
+
+            return Results.Ok(new { ProductId = id, ImageBlobName = blobName });
         })
         .DisableAntiforgery()
         .WithName("UploadProductImage");

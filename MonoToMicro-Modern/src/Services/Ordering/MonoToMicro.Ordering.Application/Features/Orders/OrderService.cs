@@ -20,44 +20,67 @@ public record CheckoutCommand(
     string Country,
     string Phone);
 
-public record CheckoutResult(bool Success, int? OrderId, decimal? Total, string? Error, List<StockItemResult>? UnavailableItems);
+public record CheckoutResult(
+    bool Success,
+    int? OrderId,
+    decimal? Total,
+    string? Error,
+    List<StockItemResult>? UnavailableItems,
+    bool IsServiceUnavailable = false);
 
 public class OrderService
 {
     private readonly IOrderingDbContext _db;
+    private readonly ICartRepository _cartRepository;
     private readonly ICatalogServiceClient _catalogService;
     private readonly IMessagePublisher _messagePublisher;
 
     public OrderService(
         IOrderingDbContext db,
+        ICartRepository cartRepository,
         ICatalogServiceClient catalogService,
         IMessagePublisher messagePublisher)
     {
         _db = db;
+        _cartRepository = cartRepository;
         _catalogService = catalogService;
         _messagePublisher = messagePublisher;
     }
 
     public async Task<CheckoutResult> CheckoutAsync(CheckoutCommand command, CancellationToken cancellationToken = default)
     {
-        var cartItems = await _db.CartItems.Where(c => c.CartId == command.CartId).ToListAsync(cancellationToken);
-        if (cartItems.Count == 0)
+        var cart = await _cartRepository.GetAsync(command.CartId, cancellationToken);
+        if (cart is null || cart.Items.Count == 0)
         {
             throw new EmptyCartException(command.CartId);
         }
 
-        // 1. Synchronous stock check
-        var stockItems = cartItems.Select(c => new StockItemRequest(c.ProductId, c.Count)).ToList();
+        // 1. Synchronous stock & authoritative price check (fail closed if Product/Catalog is unreachable)
+        var stockItems = cart.Items.Select(c => new StockItemRequest(c.ProductId, c.Count)).ToList();
         var stockResult = await _catalogService.CheckStockAsync(stockItems);
 
-        if (stockResult != null && !stockResult.IsAvailable)
+        if (stockResult is null)
+        {
+            return new CheckoutResult(
+                Success: false,
+                OrderId: null,
+                Total: null,
+                Error: "Unable to verify stock. Product/Catalog service is unavailable.",
+                UnavailableItems: null,
+                IsServiceUnavailable: true);
+        }
+
+        if (!stockResult.IsAvailable)
         {
             var unavailable = stockResult.Results.Where(r => !r.InStock).ToList();
             return new CheckoutResult(false, null, null, "Items out of stock", unavailable);
         }
 
-        // 2. Create order
-        decimal orderTotal = cartItems.Sum(c => c.Count * c.UnitPrice);
+        // 2. Build order using immutable product snapshots & authoritative server-side prices
+        var stockByProductId = stockResult.Results
+            .GroupBy(r => r.ProductId)
+            .ToDictionary(g => g.Key, g => g.First());
+
         var order = new Order
         {
             OrderDate = DateTime.UtcNow,
@@ -70,24 +93,31 @@ public class OrderService
             PostalCode = command.PostalCode,
             Country = command.Country,
             Phone = command.Phone,
-            Total = orderTotal,
             Status = OrderStatus.Submitted
         };
 
-        foreach (var item in cartItems)
+        foreach (var item in cart.Items)
         {
+            stockByProductId.TryGetValue(item.ProductId, out var snapshot);
+            var authoritativePrice = snapshot?.CurrentUnitPrice ?? item.UnitPrice;
+
             order.OrderDetails.Add(new OrderDetail
             {
                 ProductId = item.ProductId,
+                SkuNumber = snapshot?.SkuNumber ?? string.Empty,
+                ProductTitle = snapshot?.Title ?? string.Empty,
+                ImageBlobName = snapshot?.ImageBlobName,
                 Count = item.Count,
-                UnitPrice = item.UnitPrice
+                UnitPrice = authoritativePrice
             });
         }
 
-        _db.Orders.Add(order);
-        _db.CartItems.RemoveRange(cartItems);
+        order.Total = order.OrderDetails.Sum(d => d.Count * d.UnitPrice);
 
+        _db.Orders.Add(order);
         await _db.SaveChangesAsync(cancellationToken);
+
+        await _cartRepository.DeleteAsync(command.CartId, cancellationToken);
 
         // 3. Asynchronously publish OrderPlacedEvent to Azure Service Bus
         var orderPlacedEvent = new OrderPlacedEvent

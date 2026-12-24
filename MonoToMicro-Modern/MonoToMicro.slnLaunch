@@ -1,0 +1,27 @@
+[
+  {
+    "Name": "All Microservices",
+    "Projects": [
+      {
+        "Path": "src\\Services\\Catalog\\MonoToMicro.Catalog.API\\MonoToMicro.Catalog.API.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "src\\Services\\Ordering\\MonoToMicro.Ordering.API\\MonoToMicro.Ordering.API.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "src\\Services\\User\\MonoToMicro.User.API\\MonoToMicro.User.API.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "src\\Services\\Product\\MonoToMicro.Product.API\\MonoToMicro.Product.API.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      }
+    ]
+  }
+]

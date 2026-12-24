@@ -1,3 +1,4 @@
+using Microsoft.Azure.Cosmos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,9 +19,41 @@ public static class DependencyInjection
 
         services.AddScoped<IOrderingDbContext>(sp => sp.GetRequiredService<OrderingDbContext>());
 
+        services.Configure<CosmosOptions>(configuration.GetSection(CosmosOptions.SectionName));
+        var cosmosOptions = configuration.GetSection(CosmosOptions.SectionName).Get<CosmosOptions>() ?? new CosmosOptions();
+
+        if (cosmosOptions.Enabled && !string.IsNullOrWhiteSpace(cosmosOptions.ConnectionString))
+        {
+            services.AddSingleton(_ =>
+            {
+                var clientOptions = new CosmosClientOptions
+                {
+                    ConnectionMode = ConnectionMode.Gateway,
+                    Serializer = new CosmosSystemTextJsonSerializer()
+                };
+
+                if (cosmosOptions.UseLocalEmulator)
+                {
+                    clientOptions.LimitToEndpoint = true;
+                    clientOptions.HttpClientFactory = () => new HttpClient(new HttpClientHandler
+                    {
+                        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+                    });
+                }
+
+                return new CosmosClient(cosmosOptions.ConnectionString, clientOptions);
+            });
+
+            services.AddScoped<ICartRepository, CosmosCartRepository>();
+        }
+        else
+        {
+            services.AddScoped<ICartRepository, EfCartRepository>();
+        }
+
         services.AddSingleton<IMessagePublisher, ServiceBusMessagePublisher>();
 
-        var catalogUrl = configuration["Services:CatalogServiceUrl"] ?? "https://localhost:7001";
+        var catalogUrl = configuration["Services:CatalogServiceUrl"] ?? "https://localhost:7400";
         services.AddHttpClient<ICatalogServiceClient, CatalogServiceClient>(client =>
         {
             client.BaseAddress = new Uri(catalogUrl);

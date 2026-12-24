@@ -24,11 +24,25 @@ public class CheckStockHandler
             if (product == null || product.Inventory < item.Quantity)
             {
                 allAvailable = false;
-                results.Add(new StockItemResult(item.ProductId, InStock: false, AvailableQuantity: product?.Inventory ?? 0));
+                results.Add(new StockItemResult(
+                    item.ProductId,
+                    InStock: false,
+                    AvailableQuantity: product?.Inventory ?? 0,
+                    SkuNumber: product?.SkuNumber,
+                    Title: product?.Title,
+                    CurrentUnitPrice: product is null ? null : (product.SalePrice > 0 ? product.SalePrice : product.Price),
+                    ImageBlobName: product?.ImageBlobName));
             }
             else
             {
-                results.Add(new StockItemResult(item.ProductId, InStock: true, AvailableQuantity: product.Inventory));
+                results.Add(new StockItemResult(
+                    item.ProductId,
+                    InStock: true,
+                    AvailableQuantity: product.Inventory,
+                    SkuNumber: product.SkuNumber,
+                    Title: product.Title,
+                    CurrentUnitPrice: product.SalePrice > 0 ? product.SalePrice : product.Price,
+                    ImageBlobName: product.ImageBlobName));
             }
         }
 

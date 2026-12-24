@@ -26,6 +26,9 @@ public class OrderDetail
     public int Id { get; set; }
     public int OrderId { get; set; }
     public int ProductId { get; set; }
+    public string SkuNumber { get; set; } = string.Empty;
+    public string ProductTitle { get; set; } = string.Empty;
+    public string? ImageBlobName { get; set; }
     public int Count { get; set; }
     public decimal UnitPrice { get; set; }
 

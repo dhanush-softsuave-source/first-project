@@ -16,6 +16,18 @@
     <Project Path="src/Services/Ordering/MonoToMicro.Ordering.Domain/MonoToMicro.Ordering.Domain.csproj" />
     <Project Path="src/Services/Ordering/MonoToMicro.Ordering.Infrastructure/MonoToMicro.Ordering.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Services/User/">
+    <Project Path="src/Services/User/MonoToMicro.User.API/MonoToMicro.User.API.csproj" />
+    <Project Path="src/Services/User/MonoToMicro.User.Application/MonoToMicro.User.Application.csproj" />
+    <Project Path="src/Services/User/MonoToMicro.User.Domain/MonoToMicro.User.Domain.csproj" />
+    <Project Path="src/Services/User/MonoToMicro.User.Infrastructure/MonoToMicro.User.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Product/">
+    <Project Path="src/Services/Product/MonoToMicro.Product.API/MonoToMicro.Product.API.csproj" />
+    <Project Path="src/Services/Product/MonoToMicro.Product.Application/MonoToMicro.Product.Application.csproj" />
+    <Project Path="src/Services/Product/MonoToMicro.Product.Domain/MonoToMicro.Product.Domain.csproj" />
+    <Project Path="src/Services/Product/MonoToMicro.Product.Infrastructure/MonoToMicro.Product.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/Catalog/">
     <Project Path="tests/Catalog/Catalog.UnitTests/Catalog.UnitTests.csproj" />

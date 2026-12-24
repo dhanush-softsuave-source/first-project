@@ -1,63 +1,67 @@
-using Microsoft.EntityFrameworkCore;
 using MonoToMicro.Ordering.Application.Interfaces;
-using MonoToMicro.Ordering.Domain.Entities;
 
 namespace MonoToMicro.Ordering.Application.Features.Cart;
 
-public record AddCartItemCommand(string CartId, int ProductId, int Count, decimal UnitPrice);
-public record CartDto(string CartId, List<CartItem> Items, decimal SubTotal);
+public record AddCartItemCommand(string CartId, int ProductId, int Count, decimal UnitPrice, string? ExpectedETag = null);
+public record CartDto(string CartId, List<CartLineItem> Items, decimal SubTotal, string? ETag, DateTime? ExpiresAtUtc);
 
 public class CartService
 {
-    private readonly IOrderingDbContext _db;
+    private readonly ICartRepository _cartRepository;
 
-    public CartService(IOrderingDbContext db)
+    public CartService(ICartRepository cartRepository)
     {
-        _db = db;
+        _cartRepository = cartRepository;
     }
 
     public async Task<CartDto> GetCartAsync(string cartId, CancellationToken cancellationToken = default)
     {
-        var items = await _db.CartItems.AsNoTracking()
-            .Where(c => c.CartId == cartId)
-            .ToListAsync(cancellationToken);
+        var cart = await _cartRepository.GetAsync(cartId, cancellationToken);
+        if (cart is null)
+            return new CartDto(cartId, [], 0m, null, null);
 
-        var total = items.Sum(i => i.Count * i.UnitPrice);
-        return new CartDto(cartId, items, total);
+        var total = cart.Items.Sum(i => i.Count * i.UnitPrice);
+        return new CartDto(cart.Id, cart.Items, total, cart.ETag, cart.ExpiresAtUtc);
     }
 
-    public async Task AddItemAsync(AddCartItemCommand command, CancellationToken cancellationToken = default)
+    public async Task<CartDto> AddItemAsync(AddCartItemCommand command, CancellationToken cancellationToken = default)
     {
-        var existingItem = await _db.CartItems
-            .FirstOrDefaultAsync(c => c.CartId == command.CartId && c.ProductId == command.ProductId, cancellationToken);
+        var cart = await _cartRepository.GetAsync(command.CartId, cancellationToken)
+            ?? new CartDocument { Id = command.CartId };
 
-        if (existingItem != null)
+        var expectedETag = command.ExpectedETag ?? (string.IsNullOrEmpty(cart.ETag) ? null : cart.ETag);
+        var existingIndex = cart.Items.FindIndex(i => i.ProductId == command.ProductId);
+
+        if (existingIndex >= 0)
         {
-            existingItem.Count += command.Count;
+            var existing = cart.Items[existingIndex];
+            cart.Items[existingIndex] = existing with
+            {
+                Count = existing.Count + command.Count,
+                UnitPrice = command.UnitPrice
+            };
         }
         else
         {
-            _db.CartItems.Add(new CartItem
-            {
-                CartId = command.CartId,
-                ProductId = command.ProductId,
-                Count = command.Count,
-                UnitPrice = command.UnitPrice,
-                DateCreated = DateTime.UtcNow
-            });
+            cart.Items.Add(new CartLineItem(command.ProductId, command.Count, command.UnitPrice, DateTime.UtcNow));
         }
 
-        await _db.SaveChangesAsync(cancellationToken);
+        var saved = await _cartRepository.UpsertAsync(cart, expectedETag, cancellationToken);
+        return new CartDto(saved.Id, saved.Items, saved.Items.Sum(i => i.Count * i.UnitPrice), saved.ETag, saved.ExpiresAtUtc);
     }
 
-    public async Task<bool> RemoveItemAsync(string cartId, int itemId, CancellationToken cancellationToken = default)
+    public async Task<bool> RemoveItemAsync(string cartId, int productId, string? expectedETag = null, CancellationToken cancellationToken = default)
     {
-        var item = await _db.CartItems.FirstOrDefaultAsync(c => c.CartId == cartId && c.Id == itemId, cancellationToken);
-        if (item == null)
+        var cart = await _cartRepository.GetAsync(cartId, cancellationToken);
+        if (cart is null)
             return false;
 
-        _db.CartItems.Remove(item);
-        await _db.SaveChangesAsync(cancellationToken);
+        var removed = cart.Items.RemoveAll(i => i.ProductId == productId);
+        if (removed == 0)
+            return false;
+
+        var tag = expectedETag ?? (string.IsNullOrEmpty(cart.ETag) ? null : cart.ETag);
+        await _cartRepository.UpsertAsync(cart, tag, cancellationToken);
         return true;
     }
 }

@@ -7,5 +7,6 @@ public interface ICatalogDbContext
 {
     DbSet<Product> Products { get; }
     DbSet<Category> Categories { get; }
+    DbSet<ProcessedEvent> ProcessedEvents { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

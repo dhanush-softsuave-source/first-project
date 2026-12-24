@@ -12,10 +12,12 @@ public class OrderingDbContext : DbContext, IOrderingDbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderDetail> OrderDetails => Set<OrderDetail>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<CartDocumentEntity> CartDocuments => Set<CartDocumentEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfiguration(new OrderConfiguration());
+        modelBuilder.ApplyConfiguration(new CartDocumentConfiguration());
     }
 }

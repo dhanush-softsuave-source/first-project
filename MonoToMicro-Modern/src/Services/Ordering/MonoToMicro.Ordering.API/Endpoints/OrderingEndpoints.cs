@@ -20,17 +20,33 @@ public static class OrderingEndpoints
         })
         .WithName("GetCart");
 
-        cartGroup.MapPost("/{cartId}/items", async (string cartId, AddCartItemRequest request, CartService cartService) =>
+        cartGroup.MapPost("/{cartId}/items", async (string cartId, AddCartItemRequest request, HttpRequest httpRequest, CartService cartService) =>
         {
-            await cartService.AddItemAsync(new AddCartItemCommand(cartId, request.ProductId, request.Count, request.UnitPrice));
-            return Results.Ok(new { Message = "Item added to cart", CartId = cartId, ProductId = request.ProductId });
+            try
+            {
+                var ifMatch = httpRequest.Headers.IfMatch.FirstOrDefault()?.Trim('"');
+                var cart = await cartService.AddItemAsync(new AddCartItemCommand(cartId, request.ProductId, request.Count, request.UnitPrice, ifMatch));
+                return Results.Ok(cart);
+            }
+            catch (CartConcurrencyException ex)
+            {
+                return Results.Conflict(new { Error = ex.Message });
+            }
         })
         .WithName("AddToCart");
 
-        cartGroup.MapDelete("/{cartId}/items/{itemId:int}", async (string cartId, int itemId, CartService cartService) =>
+        cartGroup.MapDelete("/{cartId}/items/{productId:int}", async (string cartId, int productId, HttpRequest httpRequest, CartService cartService) =>
         {
-            var removed = await cartService.RemoveItemAsync(cartId, itemId);
-            return removed ? Results.Ok(new { Message = "Item removed" }) : Results.NotFound();
+            try
+            {
+                var ifMatch = httpRequest.Headers.IfMatch.FirstOrDefault()?.Trim('"');
+                var removed = await cartService.RemoveItemAsync(cartId, productId, ifMatch);
+                return removed ? Results.Ok(new { Message = "Item removed" }) : Results.NotFound();
+            }
+            catch (CartConcurrencyException ex)
+            {
+                return Results.Conflict(new { Error = ex.Message });
+            }
         })
         .WithName("RemoveFromCart");
 
@@ -42,9 +58,15 @@ public static class OrderingEndpoints
             try
             {
                 var result = await orderService.CheckoutAsync(command);
+                if (result.IsServiceUnavailable)
+                {
+                    return Results.Json(new { Error = result.Error }, statusCode: StatusCodes.Status503ServiceUnavailable);
+                }
+
                 if (!result.Success)
                 {
-                    return Results.BadRequest(new {
+                    return Results.BadRequest(new
+                    {
                         Error = result.Error,
                         UnavailableItems = result.UnavailableItems
                     });

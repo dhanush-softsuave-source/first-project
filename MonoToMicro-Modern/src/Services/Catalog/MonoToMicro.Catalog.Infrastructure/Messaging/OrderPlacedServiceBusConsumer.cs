@@ -75,8 +75,15 @@ public class OrderPlacedServiceBusConsumer : BackgroundService
             {
                 using var scope = _serviceProvider.CreateScope();
                 var handler = scope.ServiceProvider.GetRequiredService<DeductStockHandler>();
-                await handler.HandleAsync(orderPlacedEvent.Items, args.CancellationToken);
-                _logger.LogInformation("Successfully deducted stock for Order #{OrderId}", orderPlacedEvent.OrderId);
+                var processed = await handler.HandleEventAsync(orderPlacedEvent, args.CancellationToken);
+                if (processed)
+                {
+                    _logger.LogInformation("Successfully deducted stock for Order #{OrderId} (EventId: {EventId})", orderPlacedEvent.OrderId, orderPlacedEvent.EventId);
+                }
+                else
+                {
+                    _logger.LogInformation("Skipped duplicate OrderPlacedEvent {EventId} for Order #{OrderId}", orderPlacedEvent.EventId, orderPlacedEvent.OrderId);
+                }
             }
 
             await args.CompleteMessageAsync(args.Message, args.CancellationToken);
